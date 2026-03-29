@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Το Ρωμαϊκό Κράτος - Παιχνίδι Αντιστοίχισης</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 100%;
+            max-height: 100vh;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #game-board {
+            overflow-y: hidden; /* Κλειδωμένο κατά τη διάρκεια */
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.3) transparent;
+            -webkit-overflow-scrolling: touch;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        /* Ενεργοποίηση σκρολαρίσματος ΜΟΝΟ στο τέλος */
+        #game-board.board-finished {
+            overflow-y: auto !important;
+            touch-action: auto !important;
+        }
+
+        #game-board::-webkit-scrollbar {
+            width: 6px;
+        }
+        #game-board::-webkit-scrollbar-thumb {
+            background-color: rgba(255,255,255,0.3);
+            border-radius: 10px;
+        }
+
+        .columns-container {
+            display: flex;
+            gap: 6px;
+            padding: 6px;
+            width: 100%;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 4px 6px;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            user-select: none;
+            min-height: 70px; /* Μείωση ύψους για να χωράνε */
+            width: 100%;
+        }
+
+        .left-card {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .right-card {
+            font-size: 0.95rem;
+            line-height: 1.1;
+        }
+
+        @media (min-width: 768px) {
+            .right-card { font-size: 1.2rem; }
+            .left-card { font-size: 1.4rem; }
+            .columns-container { gap: 12px; padding: 12px; }
+            .glass-card { min-height: 85px; }
+        }
+
+        .card-selected {
+            background: rgba(59, 130, 246, 0.6);
+            border-color: #fbbf24;
+            transform: scale(1.02);
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.3);
+        }
+
+        .card-correct {
+            background: rgba(34, 197, 94, 0.4);
+            border-color: #22c55e;
+        }
+
+        .card-wrong {
+            background: rgba(239, 68, 68, 0.4);
+            border-color: #ef4444;
+            animation: shake 0.4s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .hidden-card {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .matched-text {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+
+        .matched-name {
+            color: #fbbf24;
+            font-weight: 800;
+            font-size: 1rem;
+            text-transform: uppercase;
+        }
+        
+        @media (min-width: 768px) {
+            .matched-name { font-size: 1.2rem; }
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.92);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            padding: 15px;
+            text-align: center;
+            color: white;
+        }
+
+        .bottom-nav {
+            position: absolute;
+            bottom: -160px;
+            left: 0;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.98);
+            backdrop-filter: blur(20px);
+            padding: 15px;
+            display: flex;
+            justify-content: space-around;
+            transition: bottom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 150;
+            border-top: 2px solid #3b82f6;
+        }
+
+        .bottom-nav.show {
+            bottom: 0;
+        }
+
+        /* Το κενό στο τέλος για να "ανέβουν" οι κάρτες πάνω από τα κουμπιά */
+        .scroll-spacer {
+            display: none;
+            height: 180px; 
+            width: 100%;
+            flex-shrink: 0;
+        }
+
+        #game-board.board-finished .scroll-spacer {
+            display: block;
+        }
+
+        .btn {
+            padding: 10px 24px;
+            border-radius: 25px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            border: none;
+        }
+
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-success { background: #22c55e; color: white; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn:active { transform: scale(0.9); }
+
+        .dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper" id="main-container">
+    <!-- Header -->
+    <div class="p-2 text-center text-white z-10 bg-blue-900/80 shadow-md shrink-0 border-b border-white/10">
+        <h1 class="text-lg md:text-2xl font-bold">Το Ρωμαϊκό Κράτος</h1>
+        <p class="text-[10px] md:text-xs opacity-70">Αντιστοίχιση Όρων - Ορισμών</p>
+    </div>
+
+    <!-- Game Board -->
+    <div id="game-board">
+        <div class="columns-container">
+            <!-- Left Column -->
+            <div class="flex-1 flex flex-col gap-2 md:gap-3" id="left-column"></div>
+            
+            <!-- Right Column -->
+            <div class="flex-1 flex flex-col gap-2 md:gap-3" id="right-column"></div>
+        </div>
+        <!-- Spacer for scrolling at the end ONLY -->
+        <div class="scroll-spacer"></div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+        <h2 class="text-2xl md:text-3xl font-bold mb-3 text-blue-400">Οδηγίες</h2>
+        <div class="max-w-sm text-sm md:text-base space-y-2 mb-6 opacity-90">
+            <p>• <strong>Μεταφορά:</strong> Σύρε από αριστερά προς τα δεξιά.</p>
+            <p>• <strong>Κλικ:</strong> Πάτησε αριστερά και μετά δεξιά.</p>
+        </div>
+        <button class="btn btn-primary text-lg px-10 py-3 shadow-lg" onclick="startGame()">ΕΚΚΙΝΗΣΗ</button>
+    </div>
+
+    <!-- Bottom Navigation Bar (End Game) -->
+    <div id="bottom-bar" class="bottom-nav">
+        <button class="btn btn-success" onclick="restartGame()">ΝΕΟ ΠΑΙΧΝΙΔΙ</button>
+        <button class="btn btn-danger" onclick="exitToMain()">ΕΞΟΔΟΣ</button>
+    </div>
+</div>
+
+<script>
+    const data = [
+        { id: 1, term: "Ύπατοι", def: "Διοικούσαν το στρατό και εκλέγονταν για έναν χρόνο." },
+        { id: 2, term: "Σύγκλητος", def: "Συμβουλευτικό σώμα αποτελούμενο από 300 πατρικίους." },
+        { id: 3, term: "Πατρίκιοι", def: "Οι ευγενείς της Ρώμης που κυβέρνησαν μετά τον βασιλιά." },
+        { id: 4, term: "Πληβείοι", def: "Η κοινωνική τάξη που αγωνίστηκε για να αποκτήσει δικαιώματα." },
+        { id: 5, term: "Πελάτες", def: "Παλιοί κάτοικοι της Ρώμης με λιγότερα δικαιώματα." }
+    ];
+
+    let selectedLeft = null;
+    let matchesCount = 0;
+    const gameBoard = document.getElementById('game-board');
+    const leftCol = document.getElementById('left-column');
+    const rightCol = document.getElementById('right-column');
+    const bottomBar = document.getElementById('bottom-bar');
+
+    function shuffle(array) {
+        return array.sort(() => Math.random() - 0.5);
+    }
+
+    function initBoard() {
+        leftCol.innerHTML = '';
+        rightCol.innerHTML = '';
+        matchesCount = 0;
+        selectedLeft = null;
+        bottomBar.classList.remove('show');
+        gameBoard.classList.remove('board-finished');
+        gameBoard.style.overflowY = 'hidden'; // Κλειδωμένο scroll
+        gameBoard.scrollTop = 0;
+
+        const shuffledLeft = shuffle([...data]);
+        const shuffledRight = shuffle([...data]);
+
+        shuffledLeft.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'glass-card left-card';
+            card.textContent = item.term;
+            card.dataset.id = item.id;
+            card.draggable = true;
+
+            card.addEventListener('click', () => handleLeftClick(card));
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragend', handleDragEnd);
+            
+            card.addEventListener('touchstart', handleTouchStart, {passive: false});
+            card.addEventListener('touchmove', handleTouchMove, {passive: false});
+            card.addEventListener('touchend', handleTouchEnd);
+
+            leftCol.appendChild(card);
+        });
+
+        shuffledRight.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'glass-card right-card';
+            card.innerHTML = `<div class="matched-text"><span>${item.def}</span></div>`;
+            card.dataset.id = item.id;
+
+            card.addEventListener('click', () => handleRightClick(card));
+            card.addEventListener('dragover', (e) => e.preventDefault());
+            card.addEventListener('drop', handleDrop);
+
+            rightCol.appendChild(card);
+        });
+    }
+
+    function handleLeftClick(card) {
+        if (card.classList.contains('hidden-card')) return;
+        document.querySelectorAll('.left-card').forEach(c => c.classList.remove('card-selected'));
+        card.classList.add('card-selected');
+        selectedLeft = card;
+    }
+
+    function handleRightClick(card) {
+        if (!selectedLeft || card.classList.contains('card-correct')) return;
+        checkMatch(selectedLeft, card);
+    }
+
+    function handleDragStart(e) {
+        this.classList.add('dragging');
+        selectedLeft = this;
+    }
+
+    function handleDragEnd(e) {
+        this.classList.remove('dragging');
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        if (!selectedLeft) return;
+        checkMatch(selectedLeft, this);
+    }
+
+    let touchTarget = null;
+    function handleTouchStart(e) {
+        if (this.classList.contains('hidden-card')) return;
+        handleLeftClick(this);
+        touchTarget = this;
+    }
+
+    function handleTouchMove(e) {
+        // Απαγόρευση scroll κατά τη διάρκεια του παιχνιδιού
+        if (!gameBoard.classList.contains('board-finished')) {
+            e.preventDefault();
+        }
+    }
+
+    function handleTouchEnd(e) {
+        const touch = e.changedTouches[0];
+        const elem = document.elementFromPoint(touch.clientX, touch.clientY);
+        const rightCard = elem ? elem.closest('.right-card') : null;
+        if (rightCard) checkMatch(touchTarget, rightCard);
+    }
+
+    function checkMatch(leftCard, rightCard) {
+        if (leftCard.dataset.id === rightCard.dataset.id) {
+            rightCard.classList.add('card-correct');
+            leftCard.classList.add('hidden-card');
+            
+            const term = leftCard.textContent;
+            const defText = rightCard.querySelector('span').textContent;
+            
+            rightCard.innerHTML = `
+                <div class="matched-text">
+                    <div class="matched-name">${term}</div>
+                    <span>${defText}</span>
+                </div>
+            `;
+
+            matchesCount++;
+            selectedLeft = null;
+            document.querySelectorAll('.left-card').forEach(c => c.classList.remove('card-selected'));
+
+            if (matchesCount === data.length) {
+                setTimeout(() => {
+                    bottomBar.classList.add('show');
+                    gameBoard.classList.add('board-finished');
+                    // Ενεργοποιούμε το scroll μόνο τώρα
+                    gameBoard.style.overflowY = 'auto';
+                    gameBoard.scrollTo({ top: gameBoard.scrollHeight, behavior: 'smooth' });
+                }, 400);
+            }
+        } else {
+            rightCard.classList.add('card-wrong');
+            leftCard.classList.add('card-wrong');
+            setTimeout(() => {
+                rightCard.classList.remove('card-wrong');
+                leftCard.classList.remove('card-wrong');
+            }, 400);
+        }
+    }
+
+    function startGame() {
+        document.getElementById('start-overlay').style.display = 'none';
+        initBoard();
+    }
+
+    function restartGame() {
+        initBoard();
+    }
+
+    function exitToMain() {
+        document.getElementById('start-overlay').style.display = 'flex';
+        bottomBar.classList.remove('show');
+        gameBoard.classList.remove('board-finished');
+        gameBoard.style.overflowY = 'hidden';
+    }
+</script>
+
+</body>
+</html>
